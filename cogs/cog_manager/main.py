@@ -10,6 +10,22 @@ from utils import checks
 from myBot import MyBot
 from utils.cog import Cog
 
+COG_TEMPLATE = {}
+COG_TEMPLATE["__init__.py"]= ""
+COG_TEMPLATE["main.py"] ="""from discord.ext import commands
+
+        async def setup(bot):
+            await bot.add_cog(MyCog(bot))
+
+        class MyCog(commands.Cog):
+            def __init__(self, bot):
+                self.bot = bot
+        """
+
+COG_TEMPLATE["views.py"] = ""
+COG_TEMPLATE["sqls.py"] = ""
+
+
 async def setup(bot: MyBot):
     await bot.add_cog(Cog_Cog_Manager(bot))
 
@@ -142,7 +158,35 @@ class Cog_Cog_Manager(Cog, name = "Cog_Manager"):
         
         await context.send(f"{cog_name} recarregado")
 
+
+    async def create_cog(self, name: str):
+
+        path = Path(f"./cogs/{name}")
+
+        # cria pasta
+        path.mkdir(parents=True, exist_ok=True)
+        dir = "./cogs"
+        for filename, content in COG_TEMPLATE.items():
+            file = path / filename
+
+            if not file.exists():
+                file.write_text(content, encoding="utf-8")
+
+    @cogs.command(name="new",
+                  aliases=["create"])
+    @checks.is_developer()
+    async def cogs_create(self, context: Context, cog_name: str):
+        cog_name = cog_name.lower()
+
+        if cog_name in self.bot.loaded_cogs:
+            await context.send(f"I already have a cog `{cog_name}`\nTry a diferent name")
+            return
+        try:
+            await self.create_cog(cog_name)
+        except:
+            ...
+            await context.send(f"Erro ao criar {cog_name}")
             return
         
-        await context.send(f"{cog_name} recarregado")        await self.bot.log.embed(Log_Type.DEBUG,module=self,message=f"{cog_name} criado")
+        await self.bot.log.embed(Log_Type.DEBUG,module=self,message=f"{cog_name} criado")
         await context.send(f"{cog_name} criado")

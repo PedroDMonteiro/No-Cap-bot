@@ -5,7 +5,8 @@ from utils.erros.database import *
 import mariadb
 
 class Database():
-    def __get_connection(self):
+    @staticmethod
+    def __get_connection():
         return mariadb.connect(user="root",
                                password=os.getenv("DATABASE_PASSWORD"),
                                host="localhost",
@@ -13,7 +14,8 @@ class Database():
                                database=os.getenv("DATABASE"),
                                )
 
-    def __execute(self, cursor: mariadb.cursors.Cursor, sql: str, args: Sequence):
+    @classmethod
+    def __execute(cls, cursor: mariadb.cursors.Cursor, sql: str, args: Sequence):
         try:
             cursor.execute(sql,args)
         except Exception as err:
@@ -33,11 +35,12 @@ class Database():
         
             raise custom_err
 
-    def create(self, sql:str, args: Sequence = ()):
+    @classmethod
+    def create(cls, sql:str, args: Sequence = ()):
         try:
-            con = self.__get_connection()
+            con = cls.__get_connection()
             cur = con.cursor()
-            self.__execute(cur,sql,args)
+            cls.__execute(cur,sql,args)
             con.commit()
             con.close()
         except Exception as err:
@@ -45,11 +48,12 @@ class Database():
             con.close()
             raise(err)
 
-    def select_one(self, sql:str, args: Sequence = ()):
+    @classmethod
+    def select_one(cls, sql:str, args: Sequence = ()):
         try:
-            con = self.__get_connection()
+            con = cls.__get_connection()
             cur = con.cursor()
-            self.__execute(cur,sql,args)
+            cls.__execute(cur,sql,args)
             # con.commit()
             row = cur.fetchone()
             con.close()
@@ -60,11 +64,12 @@ class Database():
             con.close()
             raise(err)
 
-    def select_all(self, sql:str, args: Sequence = ()):
+    @classmethod
+    def select_all(cls, sql:str, args: Sequence = ()):
         try:
-            con = self.__get_connection()
+            con = cls.__get_connection()
             cur = con.cursor()
-            self.__execute(cur,sql,args)
+            cls.__execute(cur,sql,args)
             # con.commit()
             rows = cur.fetchall()
             con.close()
@@ -74,11 +79,12 @@ class Database():
             con.close()
             raise(err)
 
-    def update(self, sql:str, args: Sequence = ()):
+    @classmethod
+    def update(cls, sql:str, args: Sequence = ()):
         try:
-            con = self.__get_connection()
+            con = cls.__get_connection()
             cur = con.cursor()
-            self.__execute(cur,sql,args)
+            cls.__execute(cur,sql,args)
             con.commit()
             con.close()
         except Exception as err:
@@ -86,11 +92,12 @@ class Database():
             con.close()
             raise(err)
 
-    def delete(self, sql:str, args: Sequence = ()):
+    @classmethod
+    def delete(cls, sql:str, args: Sequence = ()):
         try:
-            con = self.__get_connection()
+            con = cls.__get_connection()
             cur = con.cursor()
-            self.__execute(cur,sql,args)
+            cls.__execute(cur,sql,args)
             con.commit()
             con.close()
         except Exception as err:

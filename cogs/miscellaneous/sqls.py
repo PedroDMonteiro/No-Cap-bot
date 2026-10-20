@@ -7,11 +7,11 @@ async def setup(bot: MyBot):
     pass
 
 class Database(db):
-    def get_random_frase(self) -> str:
-
+    @classmethod
+    def get_random_frase(cls) -> str:
         sql = ""
         sql += "\n"+f"SELECT content"
         sql += "\n"+f"FROM frase"
         sql += "\n"+f"ORDER BY RAND() LIMIT 1;"
-        row = self.select_one(sql)
+        row = cls.select_one(sql)
         return row[0]

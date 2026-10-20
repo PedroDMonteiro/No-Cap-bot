@@ -8,7 +8,8 @@ async def setup(bot: MyBot):
     pass
 
 class Database(db):
-    def add_post(self, message_id:int, user_id:int, extension: str):
+    @classmethod
+    def add_post(cls, message_id:int, user_id:int, extension: str):
         try:
             args = []
             sql=""
@@ -19,12 +20,13 @@ class Database(db):
             args.append(user_id)
             args.append(extension)
 
-            self.update(sql,args)
+            cls.update(sql,args)
         except Exception as err:
             raise (err)
 
     # add like and return num of current likes
-    def add_like(self, message_id:int, user_id:int) -> int:
+    @classmethod
+    def add_like(cls, message_id:int, user_id:int) -> int:
         try:
             args = []
             sql=""
@@ -34,16 +36,17 @@ class Database(db):
             args.append(message_id)
             args.append(user_id)
             
-            self.update(sql,args)
+            cls.update(sql,args)
         except Primary_Key_Duplicate as err:
             raise err
         except Exception as err:
             print(type(err))
             raise err
         
-        return len(self.get_likes(message_id=message_id))
+        return len(cls.get_likes(message_id=message_id))
 
-    def add_comment(self, message_id:int, user_id: int, comment: str) -> int:
+    @classmethod
+    def add_comment(cls, message_id:int, user_id: int, comment: str) -> int:
         max_len_comment = 30
         if len(comment) > max_len_comment:
             raise Exception(f"Máximo de {max_len_comment} caracteres")
@@ -58,15 +61,16 @@ class Database(db):
             args.append(user_id)
             args.append(comment)
 
-            self.update(sql,args)
+            cls.update(sql,args)
         except Primary_Key_Duplicate as err:
             raise Exception("Você já comentou")
         except Exception as err:
             raise(err)
 
-        return len(self.get_comments(message_id=message_id))
+        return len(cls.get_comments(message_id=message_id))
         
-    def get_all(self, limit: int = None) -> list[Insta]:
+    @classmethod
+    def get_all(cls, limit: int = None) -> list[Insta]:
         args = []
         sql = ""
         sql += "\n"+f"SELECT message_id,user_id,extension"
@@ -77,17 +81,18 @@ class Database(db):
 
         posts: list[Insta] = []
         
-        for row in self.select_all(sql):
+        for row in cls.select_all(sql):
             message_id = int(row[0])
             posts.append(Insta(message_id=message_id,
                                user_id=int(row[1]),
                                extension=row[2],
-                               likes=self.get_likes(message_id),
-                               comments=self.get_comments(message_id)))
+                               likes=cls.get_likes(message_id),
+                               comments=cls.get_comments(message_id)))
             
         return posts
 
-    def get_by_message_id(self, message_id: int) -> Insta:
+    @classmethod
+    def get_by_message_id(cls, message_id: int) -> Insta:
         args = []
         sql = ""
         sql += "\n"+f"SELECT user_id,extension"
@@ -95,17 +100,18 @@ class Database(db):
         sql += "\n"+f"WHERE message_id = ?"
         args.append(message_id)
 
-        row = self.select_one(sql,args)
+        row = cls.select_one(sql,args)
         if row is None:
             return None
 
         return Insta(user_id=int(row[0]),
                      message_id=message_id,
                      extension=row[1],
-                     likes=self.get_likes(message_id),
-                     comments=self.get_comments(message_id))
+                     likes=cls.get_likes(message_id),
+                     comments=cls.get_comments(message_id))
 
-    def get_likes(self, message_id: int) -> list[Comment]:
+    @classmethod
+    def get_likes(cls, message_id: int) -> list[Comment]:
         args = []
         sql = ""
         sql += "\n"+f"SELECT il.user_id"
@@ -114,12 +120,13 @@ class Database(db):
         args.append(message_id)
 
         likes: list[int] = []
-        for row in self.select_all(sql,args):
+        for row in cls.select_all(sql,args):
             likes.append(int(row[0]))
 
         return likes
 
-    def get_comments(self, message_id: int) -> list[Comment]:
+    @classmethod
+    def get_comments(cls, message_id: int) -> list[Comment]:
         args = []
         sql = ""
         sql += "\n"+f"SELECT user_id"
@@ -129,13 +136,14 @@ class Database(db):
         args.append(message_id)
 
         comments: list[Comment] = []
-        for row in self.select_all(sql,args):
+        for row in cls.select_all(sql,args):
             comments.append(Comment(user_id=int(row[0]),
                                     content=row[1]))
             
         return comments
 
-    def delete(self, message_id: int = None) -> None:
+    @classmethod
+    def delete(cls, message_id: int = None) -> None:
         args = []
         sql = ""
         sql += "\n"+f"DELETE FROM insta_like"
@@ -143,7 +151,7 @@ class Database(db):
             sql += "\n"+f"WHERE message_id = ?"
             args.append(message_id)
 
-        self.update(sql,args)
+        cls.update(sql,args)
 
         args = []
         sql = ""
@@ -152,7 +160,7 @@ class Database(db):
             sql += "\n"+f"WHERE message_id = ?"
             args.append(message_id)
 
-        self.update(sql,args)
+        cls.update(sql,args)
 
         args = []
         sql = ""
@@ -161,12 +169,14 @@ class Database(db):
             sql += "\n"+f"WHERE message_id = ?"
             args.append(message_id)
 
-        self.update(sql,args)
+        cls.update(sql,args)
 
-    def clear(self, ) -> None:
-        self.delete()
+    @classmethod
+    def clear(cls, ) -> None:
+        cls.delete()
 
-    def get_ordered_rank(self, limit: int = None) -> list[Insta]:
+    @classmethod
+    def get_ordered_rank(cls, limit: int = None) -> list[Insta]:
         args = []
         sql = ""
         sql += "\n"+f"SELECT user_id,message_id,rank"
@@ -175,7 +185,7 @@ class Database(db):
             sql += "\n"+f"LIMIT ?"
             args.append(limit)
 
-        rows = self.select_all(sql,args)
+        rows = cls.select_all(sql,args)
 
         return [Insta(user_id=int(row[0]),
                         message_id=int(row[1]),

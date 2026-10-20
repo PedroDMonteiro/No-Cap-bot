@@ -5,7 +5,8 @@ async def setup(bot: MyBot):
     pass
 
 class Database(db):
-    def bumped(self, member_id:int):
+    @classmethod
+    def bumped(cls, member_id:int):
         try:
             args = []
             sql=""
@@ -14,6 +15,6 @@ class Database(db):
             sql +="\n"+f"WHERE id = ?"
             args.append(member_id)
             
-            self.update(sql,args)
+            cls.update(sql,args)
         except Exception as err:
             raise (err)

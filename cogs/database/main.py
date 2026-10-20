@@ -2,9 +2,10 @@ from discord.ext import commands
 from discord.ext.commands.context import Context
 
 
+from cogs.database.responses import Responses
 from log import Log_Type
 from myBot import MyBot
-from cogs.database.sqls import Database as db
+from cogs.database.database import Database
 from utils import checks
 from utils.erros.database import Table_Not_Found
 from utils.cog import Cog
@@ -14,7 +15,7 @@ async def setup(bot: MyBot):
 
 class Cog_Database(Cog, name= "Database"):
     async def cog_load(self):
-        self.database = db()
+        self.responses = Responses(self.bot)
         await super().cog_load()
 
     @commands.command(name="sql")
@@ -29,9 +30,9 @@ class Cog_Database(Cog, name= "Database"):
         try:
             initial = query[:10].lower()
             if initial.startswith("select"):
-                rows = self.database.select_all(query)
+                rows = Database.select_all(query)
             else:
-                self.database.update(query)
+                Database.update(query)
         except Exception as err:
             await self.bot.log.embed(type=Log_Type.ERROR,
                                      module=self,
@@ -50,23 +51,29 @@ class Cog_Database(Cog, name= "Database"):
         for row in rows:
             await context.send(f"`{row}`")
 
-    @commands.command()
+    @commands.group(invoke_without_command=True)
     async def table(self, context: Context, table: str) -> None:
-        try:
-            columns, rows = self.database.table(table)
-        except Exception as err:
-            if isinstance(err,Table_Not_Found):
-                await context.send(f"` {table.upper()} not found `")
-                return
-            
-            raise err
+        if context.invoked_subcommand is None:
+            try:
+                columns, rows = Database.table(table)
+            except Exception as err:
+                if isinstance(err,Table_Not_Found):
+                    await context.send(f"` {table.upper()} not found `")
+                    return
+                
+                raise err
 
-        await context.send(f"` {table.upper()} `")
-        await context.send(f"` Linhas: {len(rows)} `")
-        await context.send(f"` {','.join(columns)} `")
-        for row in rows:
-            await context.send(f"` {row} `")
+            await context.send(f"` {table.upper()} `")
+            await context.send(f"` Linhas: {len(rows)} `")
+            await context.send(f"` {','.join(columns)} `")
+            for row in rows:
+                await context.send(f"` {row} `")
 
+    @table.command(name="info",
+                   aliases=["i",])
+    async def table_info(self, context: Context, table: str):
+        await self.responses.Table_Info(context=context,table=table)
+    
     @commands.command(name="database",
                       aliases=["db"])
     async def database_command(self, context: Context) -> None:

@@ -4,12 +4,12 @@ from discord.ui import Button, View
 from log import Log_Type
 from utils.erros.database import Primary_Key_Duplicate
 
-from cogs.insta.sqls import Database as db
+from cogs.insta.database import Database as db
 from cogs.insta.modals import Comment_Modal
 
 from cogs.insta.models.insta import Insta
 
-from utils.view import Ok_Cancelar_View
+from utils.view import Confirmar_Cancelar
 
 from myBot import MyBot
 
@@ -20,11 +20,11 @@ class Post(View):
     like_emoji = '<:heart:1412875866039521410>'
     comment_emoji = '<:chat:1416517138457432187>'
 
-    def __init__(self):
+    def __init__(self, likes: int = 0, comments: int = 0):
         self.database = db()
         super().__init__(timeout=None)
 
-        like = Button(label="0",
+        like = Button(label=f"{likes}",
                       emoji=Post.like_emoji,
                       style= ButtonStyle.gray,
                       custom_id=f"btn_like",
@@ -32,7 +32,7 @@ class Post(View):
         like.callback = self.like_callback
         self.add_item(like)
 
-        comment = Button(label="0",
+        comment = Button(label=f"{comments}",
                          emoji=Post.comment_emoji,
                          style= ButtonStyle.gray,
                          custom_id=f"btn_comment",
@@ -105,7 +105,7 @@ class Post(View):
                 if not interaction.user.guild_permissions.administrator:
                     await interaction.response.send_message("Você não tem permissão para deletar esta messagem",ephemeral=True)
                     return
-            view = Ok_Cancelar_View(interaction_user_id=interaction.user.id)
+            view = Confirmar_Cancelar(can_confirm=[interaction.user.id])
             await interaction.response.send_message("Tem certeza que deseja deletar esta foto?\n-# Isso é irreversível",view=view,ephemeral=True)
             view.message = await interaction.original_response()
             

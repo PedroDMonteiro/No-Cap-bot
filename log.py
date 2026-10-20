@@ -13,6 +13,11 @@ class Embed_Colors(Enum):
     MEMBER     = 0x9d00ff # purple
     DEBUG      = 0x9d00ff # purple
 
+#backgroud
+# \x1b[48:2:R:G:Bm
+#text
+# \x1b[38:2:R:G:Bm
+
 class Terminal_Colors(Enum):
     RESET = "\x1b[0m"
     ERROR = "\x1b[31m"
@@ -20,7 +25,7 @@ class Terminal_Colors(Enum):
     CALL = "\x1b[33m"
     GUILD = "\x1b[36m"
     MEMBER = "\x1b[36m"
-    DEBUG = "\x1b[34m"
+    DEBUG = "\x1b[38;2;127;0;205m"
 
 class Log_Type(Enum):
     DEFAULT = 0
@@ -35,7 +40,6 @@ class Log_Type(Enum):
         return f"{Terminal_Colors[self.name].value}{self.name}{Terminal_Colors.RESET.value}"
 
 class Log():
-
     def __init__(self,
                  default: int | GuildChannel = None,
                  error: int | GuildChannel = None,
@@ -79,7 +83,7 @@ class Log():
 
     def print(self, type: Log_Type, message: str):
         time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        print(f"{time} {type} {message}")
+        print(f"\x1b[38;2;90;90;90m{time}\x1b[0m {type} {message}")
 
     async def embed(self, type: Log_Type, module: str, message:str, file: File= None) -> Message:
         embed = Embed(title=module,
@@ -93,10 +97,10 @@ class Log():
         if channel is None:
             raise Exception(f"{type.name} does not have channel associated")
         
-        msg = await self.channels[type.name.lower()].send(embed=embed,file=file)
+        message = await self.channels[type.name.lower()].send(embed=embed,file=file)
 
         if type in [Log_Type.ERROR,Log_Type.DEBUG]:
             self.print(type,
                        f"{module}: {message}")
 
-        return msg
+        return message

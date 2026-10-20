@@ -6,6 +6,7 @@ from discord.ext import commands
 from discord.ext.commands.context import Context
 
 from myBot import MyBot
+from utils import checks
 from utils.cog import Cog
 
 from cogs.miscellaneous.sqls import Database as db
@@ -49,9 +50,10 @@ class Cog_Miscellaneous(Cog, name= "Miscellaneous"):
         banner = File(fp=BytesIO(await user.banner.read()),filename=f"banner.{extension}")
 
         await context.send(files=[banner])
-        
-    @commands.command(name="silvio",aliases=["frases"])
-    async def silvio(self, context: Context):
+
+    @checks.is_adm()
+    @commands.command(name="frase",aliases=["frases"])
+    async def frase(self, context: Context):
         frase = self.database.get_random_frase()
         await context.reply(frase)
 

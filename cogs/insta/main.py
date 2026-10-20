@@ -7,7 +7,7 @@ import requests
 from discord.ext import commands,tasks
 from discord.ext.commands.context import Context
 
-from discord import File, Member, Message
+from discord import File, Member, Message, TextChannel
 
 
 from cogs.insta.models.insta import Insta
@@ -17,9 +17,9 @@ from utils import checks
 from utils.configuration import EMOJIS
 from utils.cog import Cog
 
-from cogs.insta.sqls import Database as db
+from cogs.insta.database import Database as db
 from cogs.insta.embeds import Embeds
-from cogs.insta.views import Post
+from cogs.insta.view import Post
 
 async def setup(bot: MyBot):
     await bot.add_cog(Cog_Insta(bot))
@@ -109,6 +109,10 @@ class Cog_Insta(Cog, name = "Insta"):
             await self.channel.send(f"<@{winner_member.id}>",embed=embed,files=files)
 
             await self.clear_posts()
+
+            await asyncio.sleep(30)
+            await self.channel.send(f"@everyone",delete_after=1)
+            
         except Exception as err:
             await self.bot.log.embed(type=Log_Type.ERROR,
                                      module=self,
@@ -174,12 +178,21 @@ class Cog_Insta(Cog, name = "Insta"):
                                user_id=message.author.id,
                                extension=extension)
     
-    async def send_help(self, member: Member):
+    async def send_help_dm(self, member: Member):
         try:
             await member.send(f"Mande sua foto com alguma descrição em <#{self.channel.id}>\nEu tomo conta do resto :wink:")
+            return True
         except Exception as err:
-            print(member)
-            await self.bot.log.embed(Log_Type.ERROR,module=self,message=f"Erro ao mandar help: {err}")
+            await self.bot.log.embed(Log_Type.ERROR,module=self,message=f"Erro ao mandar help na dm de {member}: {err}")
+            return False
+
+    async def send_help_channel(self, channel: TextChannel) -> bool:
+        try:
+            await channel.send(f"Mande sua foto com alguma descrição.\nEu tomo conta do resto :wink:",delete_after=5)
+            return True
+        except Exception as err:
+            await self.bot.log.embed(Log_Type.ERROR,module=self,message=f"Erro ao mandar help em canal: {err}")
+            return False
 
     @commands.Cog.listener()
     async def on_message(self, message: Message):
@@ -188,7 +201,9 @@ class Cog_Insta(Cog, name = "Insta"):
         
         if message.channel.id == Cog_Insta.CHANNEL_ID:
             if len(message.attachments) == 0:
-                await self.send_help(message.author)
+                ok = await self.send_help_dm(message.author)
+                if not ok:
+                    await self.send_help_channel(message.channel)
             else:
                 await self.create_post(message)
 
@@ -204,8 +219,13 @@ class Cog_Insta(Cog, name = "Insta"):
 
     @insta.command()
     @checks.is_adm()
-    async def update(self, context: Context):
-        ...
+    async def update(self, context: Context, post_id: int = None):
+        if post_id is None:
+            if context.message.reference:
+                post_id = context.message.reference.message_id
+
+        await self.responses.Post_Update(post_id)
+
 
     @insta.group(invoke_without_command=True)
     @checks.is_adm()

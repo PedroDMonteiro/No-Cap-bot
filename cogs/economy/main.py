@@ -7,8 +7,9 @@ from discord import Member, Message, VoiceState
 from discord.ext import commands
 from discord.ext.commands.context import Context
 
+from cogs.economy.responses import Responses
 from myBot import MyBot
-from cogs.economy.sqls import Database as db
+from cogs.economy.database import Database as db
 from cogs.economy.models.user import User as md_User
 from log import Log_Type
 from utils import checks
@@ -39,6 +40,7 @@ def talking(voice: VoiceState) -> bool:
 
 class Cog_Economy(Cog, name = "Economy"):
     async def cog_load(self):
+        self.responses = Responses(self.bot)
         self.database = db()
         self.in_cooldown = set()
         self.chat_xp = [866894423164846110 , # chat geral
@@ -295,7 +297,7 @@ class Cog_Economy(Cog, name = "Economy"):
         try:
             self.database.new_member(member)
         except Primary_Key_Duplicate as err:
-            self.database.remove_coins(identifier=member,coins=50)
+            self.database.remove_coins(identifier=member,coins=100)
 
     @checks.is_adm()
     @commands.command()
@@ -313,3 +315,7 @@ class Cog_Economy(Cog, name = "Economy"):
             ...
         except:
             ...
+
+    @commands.command()
+    async def shop(self, context: Context):
+        await self.responses.Shop(context)

@@ -3,7 +3,7 @@ import discord
 from discord.ui import View, Modal, TextInput
 from discord import Message
 
-from cogs.insta.sqls import Database as db
+from cogs.insta.database import Database as db
 from log import Log_Type
 from cogs.insta.models.insta import Insta
 
@@ -41,7 +41,10 @@ class Comment_Modal(Modal):
         insta: Insta = self.database.get_by_message_id(interaction.message.id)
         ower = interaction.client.get_user(insta.user_id)
 
-        await ower.send(f'{interaction.user} comentou na sua foto\n{interaction.message.jump_url}')
+        try:
+            await ower.send(f'{interaction.user} comentou na sua foto\n{interaction.message.jump_url}\n-# Clique em \'<:3_dots:1416516004372021388>\' para ver')
+        except:
+            ...
         await interaction.response.send_message("Comentário enviado",ephemeral=True)
 
         await self.message.edit(content=self.message.content,view=self.view)

@@ -10,6 +10,13 @@ def is_developer():
     
     return commands.check_any(commands.check(predicate),)
 
+def is_staff():
+    async def predicate(context: Context):
+        member = context.author
+        return any(role.id in context.bot.staff_roles for role in member.roles)
+
+    return commands.check_any(commands.check(predicate),is_adm())
+
 def is_adm():
     async def predicate(context: Context):
         if context.guild is None:

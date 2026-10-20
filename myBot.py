@@ -1,47 +1,67 @@
 import os
 import discord
 from discord.ext import commands
+from discord import Member
 
-from dotenv import load_dotenv
 from log import Log, Log_Type
 
-PREFIXES = ["nc!",".","Nc!","NC!","nC!"]
 class MyBot(commands.Bot):
     def __init__(self,
-                 guild: int,
+                 main_guild: int,
+                 prefixes: list[str]= [],
                  adm_roles:list[int] = [],
                  commands_channels:list[int] = [],
                  ):
-        
-        load_dotenv(dotenv_path='./config.env')
-        super().__init__(command_prefix=commands.when_mentioned_or(*PREFIXES),
+        super().__init__(command_prefix=commands.when_mentioned_or(*prefixes),
                          case_insensitive=True,
                          intents=discord.Intents.all(),)
         
-        self.guild_id = guild
-        self.adm_roles = adm_roles
+        self.guild_id = main_guild
+        self.staff_roles = adm_roles
         self.commands_channels = commands_channels
         self.loaded_cogs = set()
-        self.token = os.getenv("TOKEN")
         self.add_check(self.check)
         self.cog_count = 0
 
-        self.devs = [650831130924417024, #PCM
-                     955209730639409254, #Tamanta
-                     ]
+        self.devs = [
+            650831130924417024, #PessimistaFeliz
+            955209730639409254, #Tamanta
+        ]
+    
+    async def is_bot_owner(self, member:Member):
+        return await super().is_owner(member)
+    
+    def is_guild_owner(self, member:Member):
+        return member.id == member.guild.owner_id
 
+    # crown role adminstrator permissions
+    def is_royalty(self, member: Member):
+        return self.is_guild_owner(member) or self.is_bot_owner(member) or not set([role.id for role in member.roles]).isdisjoint(self.staff_roles[1:])
+
+    def is_adm(self, member: Member):
+        return self.is_royalty(member) or not set([role.id for role in member.roles]).isdisjoint(self.staff_roles[3:])
+    
+    def is_sup(self, member: Member):
+        return self.is_adm(member) or not set([role.id for role in member.roles]).isdisjoint(self.staff_roles[2:])
+    
+    def is_mod(self, member: Member):
+        return self.is_sup(member) or not set([role.id for role in member.roles]).isdisjoint(self.staff_roles[1:])
+    
+    def is_staff(self, member: Member):
+        return set([role.id for role in member.roles]).isdisjoint(self.staff_roles[0:])
+    
     async def check(self, context: commands.Context):
-        if context.guild:
-            if context.author.guild_permissions.administrator:
-                return True
+        if not context.guild:
+            return True
+        
+        if context.author.guild_permissions.administrator:
+            return True
+        
+        if self.is_sup(context.author):
+            return True
             
-            roles = [role.id for role in context.author.roles]
-            for adm_role in self.adm_roles:
-                if adm_role in roles:
-                    return True
-                
-            if context.channel.id in self.commands_channels:
-                return True
+        if context.channel.id in self.commands_channels:
+            return True
             
         return False
 
@@ -80,7 +100,7 @@ class MyBot(commands.Bot):
     async def load_cog(self, cog_name: str):
         for filename in os.listdir(f"./cogs/{cog_name}"):
             try:
-                if filename.endswith(".py"):
+                if filename.endswith(".py") and not filename.startswith("__init__"):
                     await self.load_extension(f"cogs.{cog_name}.{filename[:-3]}")
                     self.log.print(Log_Type.DEBUG,
                                    f'{cog_name}.{filename[:-3]} loaded')
@@ -104,7 +124,7 @@ class MyBot(commands.Bot):
         try:
             for filename in os.listdir(f"./cogs/{cog_name}"):
                 try:
-                    if filename.endswith(".py"):
+                    if filename.endswith(".py") and not filename.startswith("__init__"):
                         await self.unload_extension(f"cogs.{cog_name}.{filename[:-3]}")
                         self.log.print(Log_Type.DEBUG,
                                        f'{cog_name}.{filename[:-3]} unloaded')

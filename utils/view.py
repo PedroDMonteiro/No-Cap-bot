@@ -1,12 +1,11 @@
 import discord
 from discord import Interaction, Message
 from discord.ui import View as View_dc, Button
-from discord.interactions import InteractionCallbackResponse
 
 class View(View_dc):
-    def __init__(self, timeout: float = 20):
+    def __init__(self,can_interact:list[int], timeout: float = 20):
         super().__init__(timeout=timeout)
-        self.interaction_users_ids: list[int]
+        self.interactable_with: list[int] = can_interact
         self.message: Message
         self.response: any
 
@@ -16,90 +15,134 @@ class View(View_dc):
     def in_front(func):
         async def wrapper(self):
             if self.in_background:
-                self.stop()
+                await self.new_stop()
                 return
             await func(self)
         return wrapper
     
     #on click of a button
-    def can_interact(func):
-        async def wrapper(self, interaction: Interaction, *args):
-            if interaction.user.id not in self.interaction_users_ids:
-                await interaction.response.send_message(content="Você não pode usar isso.",ephemeral=True)
-                return
-            await func(self, interaction, *args)
-        return wrapper
+    async def interaction_check(self, interaction: Interaction) -> bool:
+        if interaction.user.id not in self.interactable_with:
+            await interaction.response.send_message(content="Você não pode usar isso.",ephemeral=True)
+            return False
+        
+        return True
     
     async def on_timeout(self) -> None:
-        if self.in_background:
-            self.stop()
+        await self.new_stop()
 
-class Message_on_Timeout_View(View):
-    def __init__(self, timeout: float | None = 20):
-        super().__init__(timeout=timeout)
+    async def finish(self, interaction: Interaction):
+        """ defer interaction and stop view """
+        await interaction.response.defer()
+        await self.new_stop()
 
-    @View.in_front
-    async def on_timeout(self) -> None:
-        self.stop()
+    # for views that disabled itens on stop or timeout
+    async def new_stop(self):
+        try:
+            super().stop()
+        except:
+            ...
 
 class My_Button(View):
-    def __init__(self):
-        super().__init__()
-
     @View.in_front
     async def on_timeout(self) -> None:
         for item in self.children:
             if type(item) == Button:
                 item.disabled = True
-        await self.message.edit(view=self)
-        self.stop()
+        try:
+            await self.message.edit(view=self)
+        except:
+            ...
+        await self.new_stop()
 
-    @View.can_interact
-    async def update_message(self, interaction:Interaction):
-        pass
+class One_Time_Usage_Buttons(My_Button):
+    async def new_stop(self):
+        for item in self.children:
+            if type(item) == Button:
+                item.disabled = True
+        try:
+            await self.message.edit(view=self)
+        except:
+            ...
+        await super().new_stop()
 
-class Ok_Cancelar_Buttons(My_Button,Message_on_Timeout_View):
-    def __init__(self):
-        super().__init__()
+class Yes_No_Buttons(One_Time_Usage_Buttons):
+    def __init__(self, can_aprove:list[int], yes_label: str = "Yes", no_label: str = "No",timeout=20):
+        super().__init__(can_interact=can_aprove,timeout=timeout)
         self.confirmed = False
-        confirm = Button(label="Ok",
-                         custom_id="confirm",
+        yes = Button(label=yes_label,
+                         custom_id="btn_yes",
                          style= discord.ButtonStyle.success)
-        confirm.callback = self.on_confirm
-        self.add_item(confirm)
+        yes.callback = self.on_yes
+        self.add_item(yes)
 
-        cancel = Button(label="Cancelar",
-                        custom_id="cancel",
+        no = Button(label=no_label,
+                        custom_id="btn_no",
                         style= discord.ButtonStyle.danger)
-        cancel.callback = self.on_cancel
-        self.add_item(cancel)
+        no.callback = self.on_no
+        self.add_item(no)
 
-    @View.can_interact
-    async def on_confirm(self, interaction: Interaction):
-        await self.message.edit(content=f"{self.message.content}\nConfirmado",view=None)
+    async def on_yes(self, interaction: Interaction):
         self.confirmed = True
-        self.stop()
+        await self.update_message(interaction)
+        await self.new_stop()
 
-    @View.can_interact
-    async def on_cancel(self, interaction: Interaction):
-        await self.message.edit(content=f"{self.message.content}\nCancelado",view=None)
-        self.stop()
+    async def on_no(self, interaction: Interaction):
+        self.confirmed = False
+        await self.update_message(interaction)
+        await self.new_stop()
 
-class Ok_Cancelar_View(Ok_Cancelar_Buttons):
-    def __init__(self, interaction_user_id: int):
-        super().__init__()
-        self.interaction_users_ids = [interaction_user_id]
+    async def update_message(self, interaction: Interaction):
+        pass
+        
+class Confirmar_Cancelar_Buttons(Yes_No_Buttons):
+    def __init__(self,can_confirm:list[int],timeout=20):
+        super().__init__(can_aprove=can_confirm,yes_label="Confirmar",no_label="Cancelar",timeout=timeout)
 
-class Sim_Nao_Buttons(Ok_Cancelar_Buttons):
+    async def update_message(self, interaction: Interaction):
+        await interaction.response.edit_message(content=f"{interaction.message.content}\n {"Confirmado" if self.confirmed else "Cancelado" }",view=None)
+
+class Confirmar_Cancelar(Confirmar_Cancelar_Buttons):
+    def __init__(self, can_confirm: list[int], timeout=20):
+        super().__init__(can_confirm=can_confirm,timeout=timeout)
+
+class Aprovar_Recusar_Buttons(Yes_No_Buttons):
+    def __init__(self,can_aprove:list[int],timeout=20):
+        super().__init__(can_aprove=can_aprove,yes_label="Aprovar",no_label="Recusar",timeout=timeout)
+
+    async def update_message(self, interaction: Interaction):
+        await interaction.response.edit_message(content=f"{interaction.message.content}\n {"Aprovado :white_check_mark:" if self.confirmed else "Recusado :x:" }",view=None)
+
+class Aprovar_Recusar_Staff_Buttons(Aprovar_Recusar_Buttons):
     def __init__(self):
-        super().__init__()
-        button = [b for b in  self.children if b.custom_id == "confirm"][0]
-        button.label = "Sim"
+        super().__init__(can_aprove=[])
 
-        button = [b for b in  self.children if b.custom_id == "cancel"][0]
-        button.label = "Não"
+    async def interaction_check(self, interaction: Interaction) -> bool:
+        if not interaction.client.is_staff(interaction.user):
+            await interaction.response.send_message(content="Você não pode usar isso.",ephemeral=True)
+            return False
+            
+        return True
+    
+class Aprovar_Recusar_Mod_Buttons(Aprovar_Recusar_Buttons):
+    def __init__(self):
+            super().__init__(can_aprove=[])
 
-class Sim_Nao_View(Sim_Nao_Buttons):
-    def __init__(self, interaction_user_id: int):
-        super().__init__()
-        self.interaction_users_ids = [interaction_user_id]      
+    async def interaction_check(self, interaction: Interaction) -> bool:
+        if not interaction.client.is_mod(interaction.user):
+            await interaction.response.send_message(content="Você não pode usar isso.",ephemeral=True)
+            return False
+            
+        return True
+
+class Aprovar_Recusar_Adm_Buttons(Aprovar_Recusar_Buttons):
+    def __init__(self,timeout=20):
+        super().__init__(can_aprove=[],timeout=timeout)
+            
+    async def interaction_check(self, interaction: Interaction) -> bool:
+        if interaction.user.id not in self.interactable_with:
+            if not interaction.client.is_adm(interaction.user):
+                await interaction.response.send_message(content="Você não pode usar isso.",ephemeral=True)
+                return False
+            
+        return True

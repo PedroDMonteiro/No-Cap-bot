@@ -1,16 +1,18 @@
 import datetime
+import os
 
-from discord import Embed, File, Member, Message, VoiceState
+from discord import File, Member, Message, VoiceState
 from discord.ext import commands
 from discord.ext.commands.context import Context
 
+from cogs.debug.views import Carta_View
 from log import Log_Type
 from myBot import MyBot
+from utils import checks, utils
 from utils.cog import Cog
-from utils import checks
-from utils import utils
 
-from cogs.economy.sqls import Database as economy_db
+
+from cogs.economy.database import Database as economy_db
 from cogs.debug.sqls import Database as db
 
 async def setup(bot: MyBot):
@@ -20,7 +22,14 @@ class Cog_Debug(Cog, name= "Debug"):
     async def cog_load(self):
         self.economy_database = economy_db()
         self.database = db()
+        self.channel = await self.bot.fetch_channel(862204731896365086)
         await super().cog_load()
+
+    @commands.Cog.listener()
+    async def on_message(self, message: Message):
+        if message.channel.id == 862204731896365086:
+            if message.author.id == 716390085896962058:
+                print(message.components)
 
     @commands.command(name="debug")
     @checks.is_developer()
@@ -47,19 +56,22 @@ class Cog_Debug(Cog, name= "Debug"):
         await context.reply(f"{user.global_name=}")
         await context.reply(f"{user.display_name=}")
         await context.reply(f"{user.name=}")
-        await context.reply(f"{user.nick=}")
+        msg = await context.reply(f"{user.nick=}")
 
     @commands.command()
     @checks.is_developer()
     async def test(self, context: Context):
-        t = int(datetime.datetime.now().timestamp()//1)
-        await context.send(len(str(t)))
-        embed = Embed(title="Teste")
-        winner_file = File(f"./cogs/debug/bernardo.webp",filename=f"insta.webp")
+        for cmd in list(self.bot.commands):
+            if cmd.cog is None:
+                try:
+                    await context.send(f"Removendo comando: {cmd.name}")
+                    await self.bot.remove_command(cmd.name)
+                except Exception as err:
+                    await context.send(f"Falha ao remover comando: {cmd.name}")
+                    await self.bot.log.embed(Log_Type.ERROR,f"{self}",err)
 
-        embed.set_image(url=f"attachment://{winner_file.filename}")
-        msg = await context.send(embed=embed,file=winner_file)
-        await context.send(msg.embeds[0].image.url)
+        print(self.bot.extensions)
+        print([command.name for command in self.bot.commands])
 
     @commands.command()
     @checks.is_developer()
@@ -76,7 +88,7 @@ class Cog_Debug(Cog, name= "Debug"):
             self.database.delete_member(bots_db)
         except Exception as err:
             await self.bot.log.embed(type=Log_Type.ERROR,
-                               module=self.__cog_name__,
+                               module=self,
                                message=f"Error no check de usuarios: {err}")
             return
         await context.send(f"Bots removidos")
@@ -90,3 +102,17 @@ class Cog_Debug(Cog, name= "Debug"):
         rows = self.database.select_one(sql,[f"%pessimista%"])
         
         await context.send(f"{rows}")
+
+    @commands.command()
+    @checks.is_developer()
+    async def v2(self, context: Context):
+        view = Carta_View()
+        await context.send(view=view)
+
+    
+    @commands.command(name="env")
+    @checks.is_developer()
+    async def env_test(self, context: Context):
+        arr = os.getenv("DEVS")
+        print(arr)
+        await context.send(arr)
