@@ -68,6 +68,9 @@ class Author_Check_Letter(Confirmar_Cancelar):
         await super().update_message(interaction)
 
 class Check_Letter(Aprovar_Recusar_Mod_Buttons):
+    def __init__(self):
+        super().__init__(timeout=None)
+        
     async def update_message(self, interaction):
         if self.confirmed:
             channel = await interaction.client.fetch_channel(1377323018241708108)

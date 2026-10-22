@@ -114,8 +114,8 @@ class Aprovar_Recusar_Buttons(Yes_No_Buttons):
         await interaction.response.edit_message(content=f"{interaction.message.content}\n {"Aprovado :white_check_mark:" if self.confirmed else "Recusado :x:" }",view=None)
 
 class Aprovar_Recusar_Staff_Buttons(Aprovar_Recusar_Buttons):
-    def __init__(self):
-        super().__init__(can_aprove=[])
+    def __init__(self,timeout:float=20.0):
+        super().__init__(can_aprove=[],timeout=timeout)
 
     async def interaction_check(self, interaction: Interaction) -> bool:
         if not interaction.client.is_staff(interaction.user):
@@ -125,8 +125,8 @@ class Aprovar_Recusar_Staff_Buttons(Aprovar_Recusar_Buttons):
         return True
     
 class Aprovar_Recusar_Mod_Buttons(Aprovar_Recusar_Buttons):
-    def __init__(self):
-            super().__init__(can_aprove=[])
+    def __init__(self,timeout:float=20.0):
+        super().__init__(can_aprove=[],timeout=timeout)
 
     async def interaction_check(self, interaction: Interaction) -> bool:
         if not interaction.client.is_mod(interaction.user):

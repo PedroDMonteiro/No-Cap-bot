@@ -22,7 +22,7 @@ class Cog_Configuration(Cog, name = "Configuration"):
         print(f'{member.name} entrou ({member.id})')
 
     async def member_hacked(self, member: Member):
-        await member.send("Parece que vc foi hackado, quando resolver seja bem vindo(a) novamente\n|| discord.gg/mjHwUVaB4w ||")
+        await member.send("Parece que vc foi hackado, quando resolver seja bem vindo(a) novamente\n|| discord.gg/psdf256qKd ||")
 
         await member.ban(reason="Hackeado",delete_message_seconds=10*60)
         await asyncio.sleep(30*60)
