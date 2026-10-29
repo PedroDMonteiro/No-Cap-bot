@@ -34,10 +34,23 @@ class Cog_Bump(Cog, name = "Bump"):
 
     @commands.Cog.listener()
     async def on_message(self, message: Message):
-        if message.author.id == self.bump_bot:
-            if len(message.embeds) > 0:
-                if message.embeds[0].description.startswith("Bump"):
-                    await self.bumped(member=message.interaction_metadata.user)
+        if message.author.id != self.bump_bot:
+            return
+
+        if not message.embeds:
+            return
+        
+        if not message.embeds[0].description.strip().startswith("Bump"):
+            return
+        
+        if message.interaction_metadata is None:
+            print(
+                f"Bump detectado, mas sem interaction_metadata. "
+                f"Mensagem: {message.id}"
+            )
+            return
+        
+        await self.bumped(member=message.interaction_metadata.user)
 
     async def bumped(self, member: Member):
         await self.channel.send(f"{member} obg pelo bump <a:00_MeninaCore_NC:951874248010498048>")
