@@ -544,7 +544,7 @@ class Database(db):
             sql=""
             sql +="\n"+f"UPDATE STAFF"
             sql +="\n"+f"SET level = GREATEST(1,level - 1)"
-            sql +="\n"+f"WHERE id  = %s"
+            sql +="\n"+f"WHERE id  = ?"
             args.append(str(id))
 
             cls.update(sql,args)
