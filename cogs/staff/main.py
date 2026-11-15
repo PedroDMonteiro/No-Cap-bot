@@ -14,6 +14,7 @@ from myBot import MyBot
 
 from utils import checks
 from utils.cog import Cog
+from utils.utils import STAFF_LEVELS
 
 
 async def setup(bot: MyBot):
@@ -44,13 +45,15 @@ class Cog_Staff(Cog, name = "Staff"):
     CALL_CATEGORY = 859442274698264586
     BUMP_BOT = 302050872383242240
     STAFF_FORM_CHANNEL = 1006680087703322694
-    STAFF_FORM_CHANNEL = 862204731896365086
+    # STAFF_FORM_CHANNEL = 862204731896365086
 
     def is_staff(self, member: Member):
         if member.guild_permissions.administrator:
             return True
         
-        return any(role.id in self.bot.staff_roles for role in member.roles)
+        staff_roles_ids = [staff_role.value.role_id for staff_role in STAFF_LEVELS]
+        member_roles_ids = [role.id for role in member.roles]
+        return any(role_id in staff_roles_ids for role_id in member_roles_ids)
 
     async def cog_load(self):
         self.in_cooldown = set()
@@ -58,17 +61,22 @@ class Cog_Staff(Cog, name = "Staff"):
         self.responses = Responses(self.bot)
         self.bot.add_view(Staff_Form_Msg())
         self.bot.add_view(Aprove_Deny_Staff())
-        self.staff_week.start()
+        self.staff_update.start()
         self.invites = await self.bot.guild.invites()
 
-    @tasks.loop(time=datetime.time(hour=16))
-    async def staff_week(self) -> None:
+    @tasks.loop(time=datetime.time(hour=23))
+    async def staff_update(self) -> None:
         # 0 -> monday
         # 6 -> sunday
         match datetime.datetime.now().weekday():
-            case 5: # sabado
-                return
+            case 4: # sexta
                 await self.responses.Reset_Staff_Week()
+            case _:
+                return
+
+        match datetime.datetime.now().day:
+            case 1:
+                await self.responses.Reset_Staff_Month()
             case _:
                 return
 
@@ -101,10 +109,11 @@ class Cog_Staff(Cog, name = "Staff"):
             await self.check_message(message)
 
     @commands.Cog.listener()
-    async def on_member_join(self,member: Member):
+    async def on_member_join(self, member: Member):
+        old_invites = self.invites.copy()
         guild = await self.bot.fetch_guild(self.bot.guild.id)
-        new_invites = guild.invites()
-        ...
+        self.invites = await guild.invites()
+        
 
     async def enter_call(self, member: Member, voice: VoiceState):
         if voice.channel.category_id == self.__class__.CALL_CATEGORY:
@@ -166,6 +175,26 @@ class Cog_Staff(Cog, name = "Staff"):
         await self.responses.Rank(context=context)
 
     @checks.is_adm()
-    @staff.command(name="fix")
-    async def staff_fix(self, context:Context):
-        await self.responses.Fix(context=context)
+    @staff.command(name="fire", aliases=["demitir"])
+    async def staff_fire(self, context:Context, staff: Member| int):
+        await self.responses.Fire(context=context,staff_member=staff)
+
+    @checks.is_developer()
+    @staff.command(name="check_week", aliases=["cw"])
+    async def check_week(self, context:Context):
+        await self.responses.Reset_Staff_Week(debug=True)
+
+    @checks.is_developer()
+    @staff.command(name="check_month", aliases=["cm"])
+    async def check_month(self, context:Context):
+        await self.responses.Reset_Staff_Month(debug=True)
+
+    @checks.is_staff()
+    @staff.command(name="demote", aliases=["rebaixar"])
+    async def staff_demote(self, context:Context, staff: Member| int):
+        await self.responses.Demote(context=context,staff_member=staff)
+
+    @checks.is_staff()
+    @staff.command(name="promote", aliases=["p"])
+    async def staff_promote(self, context:Context, staff: Member| int):
+        await self.responses.Promote(context=context,staff_member=staff)

@@ -4,12 +4,12 @@ from discord.ext import commands
 from discord import Member
 
 from log import Log, Log_Type
+from utils.utils import STAFF_LEVELS
 
 class MyBot(commands.Bot):
     def __init__(self,
                  main_guild: int,
                  prefixes: list[str]= [],
-                 adm_roles:list[int] = [],
                  commands_channels:list[int] = [],
                  ):
         super().__init__(command_prefix=commands.when_mentioned_or(*prefixes),
@@ -17,7 +17,6 @@ class MyBot(commands.Bot):
                          intents=discord.Intents.all(),)
         
         self.guild_id = main_guild
-        self.staff_roles = adm_roles
         self.commands_channels = commands_channels
         self.loaded_cogs = set()
         self.add_check(self.check)
@@ -27,29 +26,42 @@ class MyBot(commands.Bot):
             650831130924417024, #PessimistaFeliz
             955209730639409254, #Tamanta
         ]
-    
-    async def is_bot_owner(self, member:Member):
-        return await super().is_owner(member)
-    
-    def is_guild_owner(self, member:Member):
-        return member.id == member.guild.owner_id
 
-    # crown role adminstrator permissions
-    def is_royalty(self, member: Member):
-        return self.is_guild_owner(member) or self.is_bot_owner(member) or not set([role.id for role in member.roles]).isdisjoint(self.staff_roles[1:])
+    def is_dev(self, member: Member):
+        return member.id in self.devs
+    
+    def is_administrator_or_higher(self, member: Member):
+        ret = member.guild_permissions.administrator
+        return ret or self.is_dev(member)
 
-    def is_adm(self, member: Member):
-        return self.is_royalty(member) or not set([role.id for role in member.roles]).isdisjoint(self.staff_roles[3:])
+    def is_royalty_or_higher(self, member: Member):
+        ret = STAFF_LEVELS.CROWN.value.role_id in [role.id for role in member.roles]
+        return ret or self.is_administrator_or_higher(member)
     
-    def is_sup(self, member: Member):
-        return self.is_adm(member) or not set([role.id for role in member.roles]).isdisjoint(self.staff_roles[2:])
+    def is_lorde_or_higher(self, member: Member):
+        ret = STAFF_LEVELS.LORDE.value.role_id in [role.id for role in member.roles]
+        return ret or self.is_royalty_or_higher(member)
+
+    def is_adm_or_higher(self, member: Member):
+        ret = STAFF_LEVELS.ADM.value.role_id in [role.id for role in member.roles]
+        return ret or self.is_lorde_or_higher(member)
     
-    def is_mod(self, member: Member):
-        return self.is_sup(member) or not set([role.id for role in member.roles]).isdisjoint(self.staff_roles[1:])
+    def is_sup_or_higher(self, member: Member):
+        ret = STAFF_LEVELS.SUP.value.role_id in [role.id for role in member.roles]
+        return ret or self.is_adm_or_higher(member)
     
-    def is_staff(self, member: Member):
-        return set([role.id for role in member.roles]).isdisjoint(self.staff_roles[0:])
+    def is_mod_or_higher(self, member: Member):
+        ret = STAFF_LEVELS.MOD.value.role_id in [role.id for role in member.roles]
+        return ret or self.is_sup_or_higher(member)
     
+    def is_staff_or_higher(self, member: Member):
+        ret = STAFF_LEVELS.STAFF.value.role_id in [role.id for role in member.roles]
+        return ret or self.is_mod_or_higher(member)
+
+    def is_suporte_or_higher(self, member: Member):
+        ret = STAFF_LEVELS.SUPORT.value.role_id in [role.id for role in member.roles]
+        return ret or self.is_staff_or_higher(member)
+
     async def check(self, context: commands.Context):
         if not context.guild:
             return True
@@ -57,12 +69,15 @@ class MyBot(commands.Bot):
         if context.author.guild_permissions.administrator:
             return True
         
-        if self.is_sup(context.author):
+        if self.is_adm_or_higher(context.author):
             return True
-            
+
+        if context.channel.category.id in self.commands_channels:
+            return True
+        
         if context.channel.id in self.commands_channels:
             return True
-            
+        
         return False
 
     async def on_message_edit(self, before, after):

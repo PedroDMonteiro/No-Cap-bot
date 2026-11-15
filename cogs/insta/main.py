@@ -47,7 +47,6 @@ class Cog_Insta(Cog, name = "Insta"):
         for post in self.database.get_ordered_rank(limit=10):
             try:
                 winner = await guild.fetch_member(post.user_id)
-                print(self.winner)
                 return winner, self.database.get_by_message_id(message_id=post.message_id)
             except:
                 ...
@@ -141,7 +140,7 @@ class Cog_Insta(Cog, name = "Insta"):
                                      module=self,
                                      message=f"Error in simulate winner: {err}")
 
-    @tasks.loop(time=datetime.time(hour=19))
+    @tasks.loop(time=datetime.time(hour=23))
     async def insta_loop(self) -> None:
         # 0 -> monday
         # 6 -> sunday
@@ -150,7 +149,7 @@ class Cog_Insta(Cog, name = "Insta"):
                 await self.channel.send('@everyone',delete_after=0.5)
             case 4: # sexta
                 await self.channel.send('@here',delete_after=0.5)
-            case 6: # domingo
+            case 5: # sabado
                 await self.define_winner()
             case _:
                 return

@@ -50,7 +50,7 @@ class My_Button(View):
             if type(item) == Button:
                 item.disabled = True
         try:
-            await self.message.edit(view=self)
+            await self.message.edit()
         except:
             ...
         await self.new_stop()
@@ -61,7 +61,7 @@ class One_Time_Usage_Buttons(My_Button):
             if type(item) == Button:
                 item.disabled = True
         try:
-            await self.message.edit(view=self)
+            await self.message.edit(view=None)
         except:
             ...
         await super().new_stop()
@@ -93,18 +93,22 @@ class Yes_No_Buttons(One_Time_Usage_Buttons):
         await self.new_stop()
 
     async def update_message(self, interaction: Interaction):
-        pass
+        await self.new_stop()
         
 class Confirmar_Cancelar_Buttons(Yes_No_Buttons):
     def __init__(self,can_confirm:list[int],timeout=20):
         super().__init__(can_aprove=can_confirm,yes_label="Confirmar",no_label="Cancelar",timeout=timeout)
 
-    async def update_message(self, interaction: Interaction):
-        await interaction.response.edit_message(content=f"{interaction.message.content}\n {"Confirmado" if self.confirmed else "Cancelado" }",view=None)
+    # async def update_message(self, interaction: Interaction):
+    #     await interaction.response.edit_message(content=f"{interaction.message.content}\n {"Confirmado" if self.confirmed else "Cancelado" }",view=None)
 
 class Confirmar_Cancelar(Confirmar_Cancelar_Buttons):
     def __init__(self, can_confirm: list[int], timeout=20):
         super().__init__(can_confirm=can_confirm,timeout=timeout)
+
+    async def update_message(self, interaction: Interaction):
+        await interaction.response.edit_message(content=f"{interaction.message.content}\n {"Confirmado" if self.confirmed else "Cancelado" }",view=None)
+        await super().update_message(interaction)
 
 class Aprovar_Recusar_Buttons(Yes_No_Buttons):
     def __init__(self,can_aprove:list[int],timeout=20):
@@ -118,7 +122,7 @@ class Aprovar_Recusar_Staff_Buttons(Aprovar_Recusar_Buttons):
         super().__init__(can_aprove=[],timeout=timeout)
 
     async def interaction_check(self, interaction: Interaction) -> bool:
-        if not interaction.client.is_staff(interaction.user):
+        if not interaction.client.is_staff_or_higher(interaction.user):
             await interaction.response.send_message(content="Você não pode usar isso.",ephemeral=True)
             return False
             
@@ -129,7 +133,7 @@ class Aprovar_Recusar_Mod_Buttons(Aprovar_Recusar_Buttons):
         super().__init__(can_aprove=[],timeout=timeout)
 
     async def interaction_check(self, interaction: Interaction) -> bool:
-        if not interaction.client.is_mod(interaction.user):
+        if not interaction.client.is_mod_or_higher(interaction.user):
             await interaction.response.send_message(content="Você não pode usar isso.",ephemeral=True)
             return False
             
@@ -141,7 +145,7 @@ class Aprovar_Recusar_Adm_Buttons(Aprovar_Recusar_Buttons):
             
     async def interaction_check(self, interaction: Interaction) -> bool:
         if interaction.user.id not in self.interactable_with:
-            if not interaction.client.is_adm(interaction.user):
+            if not interaction.client.is_adm_or_higher(interaction.user):
                 await interaction.response.send_message(content="Você não pode usar isso.",ephemeral=True)
                 return False
             

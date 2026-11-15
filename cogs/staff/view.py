@@ -13,14 +13,12 @@ from cogs.staff.modals import Staff_Form_Modal
 from cogs.staff.models.areas import Area, Areas
 from cogs.staff.models.staff import Staff as md_Staff
 
-from utils.utils import Period
+from utils.utils import STAFF_LEVELS, Period
 
 from utils.view import Aprovar_Recusar_Adm_Buttons, My_Button, View as MyView
 
 STAFF_APROVE_FORM_CHANNEL = 972557756873707580
 STAFF_CHANNEL = 859442273157644305
-STAFF_ROLE = 865415575902355487
-GUILD_ID = 859442271908266034
 
 async def setup(bot: MyBot):
     pass
@@ -32,11 +30,13 @@ class Aprove_Deny_Staff(Aprovar_Recusar_Adm_Buttons):
     async def update_message(self, interaction):
         await super().update_message(interaction)
         if self.confirmed:
-            staff = Database.Aprove_Form(interaction.message.id)
+            staff = Database.Aprove_Form(msg_id=interaction.message.id,
+                                         moderator=interaction.user.id)
 
-            guild = await interaction.client.fetch_guild(GUILD_ID)
+            bot: MyBot = interaction.client
+            guild = await interaction.client.fetch_guild(bot.guild_id)
 
-            staff_role = guild.get_role(STAFF_ROLE)
+            staff_role = guild.get_role(STAFF_LEVELS.SUPORT.value.role_id)
             area_role = guild.get_role(staff.area.role_id)
             
             member = await guild.fetch_member(staff.id)
@@ -46,16 +46,17 @@ class Aprove_Deny_Staff(Aprovar_Recusar_Adm_Buttons):
             await member.add_roles(staff_role)
             await member.add_roles(area_role)
             
-            channel = await interaction.client.fetch_channel(STAFF_CHANNEL)
+            channel = await guild.fetch_channel(STAFF_CHANNEL)
             await interaction.followup.send(f"<@{staff.id}> aprovado por {interaction.user.mention}")
             await channel.send(f"<@{staff.id}> Bem vindo(a) a staff")
         else:
-            Database.Deny_Form(interaction.message.id)
-            await interaction.followup.send(f"<@{staff.id}> recusado por {interaction.user.mention}")
+            form = Database.Get_Form(interaction.message.id)
+            Database.Deny_Form(msg_id=interaction.message.id,
+                               moderator=interaction.user.id)
+            await interaction.followup.send(f"<@{form.member}> recusado por {interaction.user.mention}")
 
 class Candidate_Areas_Select(Select):
     def __init__(self,):
-        
         options = [SelectOption(label=area.value.name,
                                 description=area.value.description,
                                 value=area.value.id)
@@ -94,7 +95,7 @@ class Candidate_Areas_Select(Select):
 
             Database.Add_Form(candidate=candidate,msg_id=message.id)
 
-            await interaction.followup.send("Formulario enviado, vamos analizar.\nAguarde", ephemeral=True)
+            await interaction.followup.send("Formulario enviado, vamos analizar.\nAguarde resposta", ephemeral=True)
 
 class Candidate_Areas_View(View):
     def __init__(self):
@@ -116,11 +117,11 @@ class Add_Staff_Areas_Select(Select):
     async def callback(self, interaction: Interaction) -> None:
         self.area = Area.get_by_id(int(self.values[0]))
         await interaction.response.defer()
-        await self.view.stop()
+        self.view.stop()
 
 class Add_Staff_Areas_View(View):
     def __init__(self, new_staff:Member):
-        super().__init__()
+        super().__init__(timeout=20)
         self.select = Add_Staff_Areas_Select(new_staff)
         self.add_item(self.select)
 
@@ -133,16 +134,13 @@ class Button_Form(Button):
         )
 
     async def callback(self, interaction: Interaction):
-        staff = Database.Get(staff_id=interaction.user.id,period=Period.ALL)
+        staff = Database.Get(id=interaction.user.id)
         if staff:
-            await interaction.response.send_message("Você já é staff.\n Se quiser mudar de área fale com algum staff.",
-                                                                ephemeral=True)
+            await interaction.response.send_message("Você já é staff.\n Se quiser mudar de área fale com algum superior.",ephemeral=True)
             return
         
-        candidate = Database.Get_Form_by_member_id(interaction.user.id)
-        if candidate:
-            await interaction.response.send_message("Você já tem um form, espere a resposta.",
-                                                    ephemeral=True)
+        if Database.Has_Pending_Form(interaction.user.id):
+            await interaction.response.send_message("Você tem uma inscrição em análise, aguarde a resposta.",ephemeral=True)
             return
 
         await interaction.response.send_message("Selecione qual área quer entrar:",
@@ -222,9 +220,9 @@ class Rank_Staff_Button(Button):
         )
 
 class Staff_TOP_5(LayoutView):
-    def __init__(self, with_buttons: bool = True):
+    def __init__(self, period: Period = Period.WEEK, with_buttons: bool = True):
         super().__init__(timeout=20)
-        staffs_top_5 = Database.Get_TOP_5(Period.WEEK)
+        staffs_top_5 = Database.Get_TOP_5(period)
         self.container_staffs = Staff_TOP_5_Container(staffs=staffs_top_5)
         self.add_item(self.container_staffs)
 
@@ -234,7 +232,13 @@ class Staff_TOP_5(LayoutView):
             month = Rank_Staff_Button(label="Mensal",period=Period.MONTH)
             all = Rank_Staff_Button(label="All time",period=Period.ALL)
 
-            week.style = ButtonStyle.green
+            if period == Period.WEEK:
+                week.style = ButtonStyle.green
+            if period == Period.MONTH:
+                month.style = ButtonStyle.green
+            if period == Period.ALL:
+                all.style = ButtonStyle.green
+
             self.periods.add_item(week)
             self.periods.add_item(month)
             self.periods.add_item(all)
@@ -301,8 +305,9 @@ class Staff_Period_View(My_Button):
 
     async def send_check_letter(self, interaction: Interaction):
         self.update_buttons()
-        staff = Database.Get(staff_id=self.staff_id,period=self.period)
-        embed, files = Embeds.Staff(staff=staff,avatar_url=self.staff_avatar_url)
+        staff = Database.Get(id=self.staff_id)
+        rank = Database.Get_Rank(id=self.staff_id,period=self.period)
+        embed, files = Embeds.Staff(staff=staff,rank=rank,avatar_url=self.staff_avatar_url)
         await interaction.response.edit_message(embed=embed,
                                                 attachments=files,
                                                 view=self)

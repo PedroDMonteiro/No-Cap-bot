@@ -1,5 +1,7 @@
 from discord.ext import commands
 from discord.ext.commands.context import Context
+from cogs.staff.database import Database as DB_Staff
+
 
 def is_developer():
     async def predicate(ctx: Context):
@@ -7,14 +9,15 @@ def is_developer():
             raise commands.CheckFailure("Not dev")
 
         return True
-    
+
     return commands.check_any(commands.check(predicate),)
 
 def is_staff():
     async def predicate(context: Context):
-        member = context.author
-        return any(role.id in context.bot.staff_roles for role in member.roles)
+        staff = DB_Staff.Get(context.author.id)
 
+        return staff is not None
+    
     return commands.check_any(commands.check(predicate),is_adm())
 
 def is_adm():

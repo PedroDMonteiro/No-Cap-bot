@@ -24,6 +24,25 @@ MONTHS_PT_BR ={
     12: "Dezembro",
 }
 
+class Staff_Level():
+    def __init__(self, role_id: int, level:int, description: str):
+        self.role_id = role_id
+        self.value = level
+        self.description = description
+
+class STAFF_LEVELS(Enum):
+    CROWN = Staff_Level(level=1,role_id=868847569336426546,description="Supremos")
+    LORDE = Staff_Level(level=2,role_id=861808601421185034,description="Lordes")
+    ADM = Staff_Level(level=3,role_id=867875024193978368,description="Administrador")
+    SUP = Staff_Level(level=4,role_id=1407862556755755151,description="Supervisor")
+    MOD = Staff_Level(level=5,role_id=867823109247205376,description="Moderador")
+    STAFF = Staff_Level(level=6,role_id=865415575902355487,description="Staff")
+    SUPORT = Staff_Level(level=7,role_id=945038105432424449,description="Em Treinamento")
+
+    def get_by_level(level: int) -> Staff_Level:
+        for role in STAFF_LEVELS:
+            if role.value.value == level:
+                return role.value
 
 class Utils:
     async def get_file_from_url(url: str,name: str)-> File:
