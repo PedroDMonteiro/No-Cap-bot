@@ -179,7 +179,7 @@ class Cog_Insta(Cog, name = "Insta"):
     
     async def send_help_dm(self, member: Member):
         try:
-            await member.send(f"Mande sua foto com alguma descrição em <#{self.channel.id}>\nEu tomo conta do resto :wink:")
+            await member.send(f"Mande sua foto com alguma descrição em <#{self.channel.id}>\nEu faço o resto :wink:")
             return True
         except Exception as err:
             await self.bot.log.embed(Log_Type.ERROR,module=self,message=f"Erro ao mandar help na dm de {member}: {err}")
@@ -187,7 +187,7 @@ class Cog_Insta(Cog, name = "Insta"):
 
     async def send_help_channel(self, channel: TextChannel) -> bool:
         try:
-            await channel.send(f"Mande sua foto com alguma descrição.\nEu tomo conta do resto :wink:",delete_after=5)
+            await channel.send(f"Mande sua foto com alguma descrição.\nEu faço o resto :wink:",delete_after=5)
             return True
         except Exception as err:
             await self.bot.log.embed(Log_Type.ERROR,module=self,message=f"Erro ao mandar help em canal: {err}")
