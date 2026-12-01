@@ -1,7 +1,7 @@
 import asyncio
 import datetime
 
-from discord import Member, Message
+from discord import Member, Message, RawMessageUpdateEvent
 from discord.ext import commands,tasks
 
 from log import Log_Type
@@ -15,7 +15,8 @@ async def setup(bot: MyBot):
 class Cog_Bump(Cog, name = "Bump"):
     async def cog_load(self):
         self.bump_bot = 302050872383242240
-        self.last_bumped = int(datetime.datetime.now().timestamp()//1) - 2*60*60 + 50
+        self.last_bumped_time = int(datetime.datetime.now().timestamp()//1) - 2*60*60 + 50
+        self.last_bumped_msg_id = 0
         self.database = db()
         self.channel = await self.bot.fetch_channel(978480902093033512)
         self.reminder.start()
@@ -25,7 +26,7 @@ class Cog_Bump(Cog, name = "Bump"):
     async def reminder(self) -> None:
         now = int(datetime.datetime.now().timestamp()//1)
 
-        if now >= self.last_bumped + 2*60*60:
+        if now >= self.last_bumped_time + 2*60*60:
             await self.channel.send("Dê bump e ganhe 10 NoCoins\n-# <@&945038105432424449>\n-# <@&865415575902355487>")
 
     @reminder.before_loop
@@ -37,9 +38,42 @@ class Cog_Bump(Cog, name = "Bump"):
         if message.author.id != self.bump_bot:
             return
 
-        if not message.embeds:
+        if message.author.id != self.bump_bot:
+            return
+
+        await self.bumped(message=message)
+
+    @commands.Cog.listener()
+    async def on_raw_message_edit(self, payload: RawMessageUpdateEvent):
+        # Verifica se a atualização contém embeds
+        if "embeds" not in payload.data:
+            return
+
+        # Busca a mensagem atualizada
+        channel = self.bot.get_channel(payload.channel_id)
+
+        if channel is None:
+            channel = await self.bot.fetch_channel(payload.channel_id)
+
+        message = await channel.fetch_message(payload.message_id)
+
+        if message.author.id != self.bump_bot:
+            return
+
+        await self.bumped(message=message)
+
+    @commands.Cog.listener()
+    async def on_message_edit(self, before: Message, after: Message):
+        message = after
+        if message.author.id != self.bump_bot:
             return
         
+        await self.bumped(message=message)
+        
+    async def bumped(self, message: Message):
+        if not message.embeds:
+            return
+
         if not message.embeds[0].description.strip().startswith("Bump"):
             return
         
@@ -50,11 +84,14 @@ class Cog_Bump(Cog, name = "Bump"):
             )
             return
         
-        await self.bumped(member=message.interaction_metadata.user)
+        if self.last_bumped_msg_id == message.id:
+            return
+        self.last_bumped_msg_id = message.id
 
-    async def bumped(self, member: Member):
+        member = message.interaction_metadata.user
         await self.channel.send(f"{member} obg pelo bump <a:00_MeninaCore_NC:951874248010498048>")
-        self.last_bumped = int(datetime.datetime.now().timestamp()//1)
+        
+        self.last_bumped_time = int(datetime.datetime.now().timestamp()//1)
         self.database.bumped(member_id=member.id)
 
         await asyncio.sleep(2*60*60)
