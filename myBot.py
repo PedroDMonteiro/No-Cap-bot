@@ -1,3 +1,4 @@
+import datetime
 import os
 import discord
 from discord.ext import commands
@@ -16,6 +17,7 @@ class MyBot(commands.Bot):
                          case_insensitive=True,
                          intents=discord.Intents.all(),)
         
+        self.disconnected_at: datetime.datetime | None = None
         self.guild_id = main_guild
         self.commands_channels = commands_channels
         self.loaded_cogs = set()
@@ -83,9 +85,30 @@ class MyBot(commands.Bot):
     async def on_message_edit(self, before, after):
         await self.process_commands(after)
 
+    async def on_disconnect(self):
+        if self.disconnected_at is None:
+            self.log.print(Log_Type.ERROR,
+                           f"Bot perdeu a conexão {self.user}")
+            self.disconnected_at = datetime.datetime.now(datetime.timezone.utc)
+
+    async def on_resumed(self):
+        self.connection_restored()
+
     async def on_ready(self):
-        self.log.print(Log_Type.DEBUG,
-                       f"Bot conectado como {self.user}")
+        self.connection_restored()
+
+    def connection_restored(self):
+        msg = f"Bot conectado como {self.user}"
+        self.log.print(Log_Type.DEBUG,msg)
+        
+        if self.disconnected_at is None:
+            return
+
+        duration = datetime.datetime.now(datetime.timezone.utc) - self.disconnected_at
+        msg = f"Conexão restabelecida após {duration.total_seconds():.2f}s"
+        self.log.print(Log_Type.DEBUG,msg)
+
+        self.disconnected_at = None
 
     async def setup_hook(self):
         self.guild = await self.fetch_guild(self.guild_id)

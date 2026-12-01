@@ -1,7 +1,6 @@
 from enum import Enum
 from io import BytesIO
 from discord import File, Member
-import requests
 import aiohttp
 
 class Period(Enum):
